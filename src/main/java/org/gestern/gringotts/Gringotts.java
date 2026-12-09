@@ -40,6 +40,7 @@ import org.gestern.gringotts.event.PlayerVaultListener;
 import org.gestern.gringotts.event.VaultCreator;
 import org.gestern.gringotts.pendingoperation.PendingOperationListener;
 import org.gestern.gringotts.pendingoperation.PendingOperationManager;
+import org.gestern.gringotts.skysong.SkysongDenominations;
 import org.gestern.gringotts.skysong.SkysongIntegration;
 import org.gestern.gringotts.skysong.SkysongTagRegistrar;
 import org.skysongdev.skysongitems.api.SkysongItemsApi;
@@ -349,7 +350,9 @@ public class Gringotts extends JavaPlugin {
                 getLogger(),
                 SkysongItemsApi::get,
                 Configuration.CONF::getCurrency,
-                () -> Configuration.CONF.skysongValueTag
+                () -> Configuration.CONF.skysongValueTag,
+                Configuration.CONF::getSkysongDenominations,
+                new SkysongDenominations(getLogger(), Configuration::unitName)
         );
         manager.registerEvents(skysong, this);
         manager.registerEvents(
