@@ -71,3 +71,5 @@ balance:
   show-vault: true
   show-inventory: true
   show-enderchest: true
+
+value_tag: 'skysongitems:au_value'

@@ -2,6 +2,7 @@ package org.gestern.gringotts;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -89,6 +90,11 @@ public enum Configuration {
      * Currency configuration.
      */
     private GringottsCurrency currency;
+
+    /**
+     * NBT tag name for items
+     */
+    public NamespacedKey nbtKey;
 
     /**
      * Attempt to identify an item by name. Prefers to use built-in Minecraft names,
@@ -182,6 +188,8 @@ public enum Configuration {
         CONF.language = savedConfig.getString("language", "custom");
 
         CONF.vaultPattern        = savedConfig.getString("vault_pattern", "[^\\[]*\\[(\\w*) ?vault\\]");
+        String[] nbtKeyParts = savedConfig.getString("value_tag", "gringotts:value").split(":");
+        CONF.nbtKey = new NamespacedKey(nbtKeyParts[0], nbtKeyParts[1]);
     }
 
     /**

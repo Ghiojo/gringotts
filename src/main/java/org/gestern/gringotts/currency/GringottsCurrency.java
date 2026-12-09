@@ -12,6 +12,7 @@ import org.bukkit.Tag;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.gestern.gringotts.Configuration;
 
 /**
@@ -118,7 +119,14 @@ public class GringottsCurrency {
         }
 
         Denomination d = getDenominationOf(stack);
-        return d != null ? d.getValue() * stack.getAmount() : 0;
+        if(d != null)
+            return d.getValue() * stack.getAmount();
+        else if(stack.getItemMeta().getPersistentDataContainer().has(Configuration.CONF.nbtKey)){
+            long value = Math.round(stack.getItemMeta().getPersistentDataContainer().get(Configuration.CONF.nbtKey, PersistentDataType.FLOAT) * stack.getAmount() * unit);
+            return value;
+        }
+        else
+            return 0;
     }
 
     /**
