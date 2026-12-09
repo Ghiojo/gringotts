@@ -41,6 +41,7 @@ import org.gestern.gringotts.event.VaultCreator;
 import org.gestern.gringotts.pendingoperation.PendingOperationListener;
 import org.gestern.gringotts.pendingoperation.PendingOperationManager;
 import org.gestern.gringotts.skysong.SkysongIntegration;
+import org.gestern.gringotts.skysong.SkysongTagRegistrar;
 import org.skysongdev.skysongitems.api.SkysongItemsApi;
 
 import java.io.File;
@@ -351,6 +352,10 @@ public class Gringotts extends JavaPlugin {
                 () -> Configuration.CONF.skysongValueTag
         );
         manager.registerEvents(skysong, this);
+        manager.registerEvents(
+                new SkysongTagRegistrar(this, getLogger(), () -> Configuration.CONF.skysongValueTag),
+                this
+        );
 
         // listeners for other account types are loaded with dependencies
     }
