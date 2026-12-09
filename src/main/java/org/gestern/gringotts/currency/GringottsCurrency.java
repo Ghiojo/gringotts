@@ -12,8 +12,9 @@ import org.bukkit.Tag;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
-import org.bukkit.persistence.PersistentDataType;
 import org.gestern.gringotts.Configuration;
+import org.gestern.gringotts.skysong.ItemValuation;
+import org.gestern.gringotts.skysong.NoItemValuation;
 
 /**
  * Representation of a currency. This contains information about the currency's denominations and their values.
@@ -50,6 +51,10 @@ public class GringottsCurrency {
     private final boolean namedDenominations;
     private final Map<DenominationKey, Denomination> denoms = new HashMap<>();
     private final List<Denomination> sortedDenoms = new ArrayList<>();
+    /**
+     * Values items that are not denominations, such as items with a SkysongItems value tag.
+     */
+    private ItemValuation itemValuation = NoItemValuation.INSTANCE;
 
     /**
      * Create currency.
@@ -119,14 +124,20 @@ public class GringottsCurrency {
         }
 
         Denomination d = getDenominationOf(stack);
-        if(d != null)
+        if (d != null) {
             return d.getValue() * stack.getAmount();
-        else if(stack.getItemMeta().getPersistentDataContainer().has(Configuration.CONF.nbtKey)){
-            long value = Math.round(stack.getItemMeta().getPersistentDataContainer().get(Configuration.CONF.nbtKey, PersistentDataType.FLOAT) * stack.getAmount() * unit);
-            return value;
         }
-        else
-            return 0;
+
+        return itemValuation.valueOf(stack) * stack.getAmount();
+    }
+
+    /**
+     * Set how items that are not denominations are valued.
+     *
+     * @param itemValuation the valuation, or null for none
+     */
+    public void setItemValuation(ItemValuation itemValuation) {
+        this.itemValuation = itemValuation == null ? NoItemValuation.INSTANCE : itemValuation;
     }
 
     /**
