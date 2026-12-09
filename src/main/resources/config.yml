@@ -25,6 +25,17 @@ currency:
   named-denominations: false
 
   # value of individual denominations. default: emerald: 1, emerald block: 9
+  # A denomination can also be a saved SkysongItems item: use skysong-item with the id
+  # /si loaditem takes, instead of material. Gringotts creates one of each once the server
+  # has loaded, and only exact copies of it count as that denomination. Such entries accept
+  # value, unit-name and unit-name-plural; the saved item defines the rest.
+  # Values below 1 need digits of at least 1.
+  #   - skysong-item: coins/copper
+  #     value: 0.1
+  #   - skysong-item: coins/silver
+  #     value: 1
+  #   - skysong-item: coins/gold
+  #     value: 10
   denominations:
     - material: emerald
       value: 1

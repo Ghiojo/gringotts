@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.gestern.gringotts.currency.GringottsCurrency;
+import org.gestern.gringotts.skysong.SkysongDenomination;
 
 import java.util.*;
 import java.util.logging.Logger;
@@ -96,6 +97,19 @@ public enum Configuration {
     public String skysongValueTag = DEFAULT_SKYSONG_VALUE_TAG;
 
     /**
+     * Denominations declared as saved SkysongItems items. They are added to the currency once
+     * the SkysongItems API is available.
+     */
+    private List<SkysongDenomination> skysongDenominations = new ArrayList<>();
+
+    /**
+     * Keys of a material denomination that a skysong-item denomination does not use,
+     * because the saved item defines them.
+     */
+    private static final List<String> SKYSONG_IGNORED_KEYS =
+            List.of("displayname", "lore", "damage", "custom_model_data", "meta");
+
+    /**
      * Value tag used when none is configured.
      */
     public static final String DEFAULT_SKYSONG_VALUE_TAG = "au_value";
@@ -122,7 +136,7 @@ public enum Configuration {
     /**
      * Derived name for this denomination.
      */
-    private static String unitName(ItemStack type) {
+    public static String unitName(ItemStack type) {
         if (type.hasItemMeta()) {
             ItemMeta meta = type.getItemMeta();
 
@@ -170,6 +184,7 @@ public enum Configuration {
         currency             = new GringottsCurrency(currencyNameSingular, currencyNamePlural, digits, namedDenominations);
 
         // regular currency configuration (multi-denomination)
+        skysongDenominations = new ArrayList<>();
         ConfigurationSection denomSection = savedConfig.getConfigurationSection("currency.denominations");
         parseCurrency(denomSection, savedConfig);
 
@@ -228,6 +243,11 @@ public enum Configuration {
                     MemoryConfiguration denomConf = new MemoryConfiguration();
                     //noinspection unchecked
                     denomConf.addDefaults((Map<String, Object>) denomEntry);
+
+                    if (denomConf.contains("skysong-item")) {
+                        skysongDenominations.add(parseSkysongDenomination(denomConf));
+                        continue;
+                    }
 
                     String materialName = denomConf.getString("material");
 
@@ -306,6 +326,42 @@ public enum Configuration {
     }
 
     /**
+     * Parse a denomination that references a saved SkysongItems item.
+     *
+     * @param denomConf the denomination entry
+     * @return the declared denomination
+     */
+    private SkysongDenomination parseSkysongDenomination(MemoryConfiguration denomConf) {
+        String configuredId = denomConf.getString("skysong-item");
+        String templateId = configuredId == null ? "" : configuredId.trim();
+
+        if (templateId.isEmpty()) {
+            throw new GringottsConfigurationException("A currency denomination has an empty skysong-item.");
+        }
+
+        if (denomConf.contains("material")) {
+            throw new GringottsConfigurationException("Currency denomination skysong-item '" + templateId
+                    + "' also sets material. Use one or the other.");
+        }
+
+        for (String key : SKYSONG_IGNORED_KEYS) {
+            if (denomConf.contains(key)) {
+                log.warning("Currency denomination skysong-item '" + templateId + "' ignores '" + key
+                        + "': the saved SkysongItems item defines it.");
+            }
+        }
+
+        String unitName = denomConf.contains("unit-name")
+                ? Util.translateColors(denomConf.getString("unit-name"))
+                : null;
+        String unitNamePlural = denomConf.contains("unit-name-plural")
+                ? Util.translateColors(denomConf.getString("unit-name-plural"))
+                : null;
+
+        return new SkysongDenomination(templateId, denomConf.getDouble("value"), unitName, unitNamePlural);
+    }
+
+    /**
      * Parse a multi-denomination currency from configuration.
      * A currency definition consists of a map of denominations to value.
      * A denomination type is defined either as the item id, item name,
@@ -375,6 +431,15 @@ public enum Configuration {
                 );
             }
         }
+    }
+
+    /**
+     * Denominations declared as saved SkysongItems items.
+     *
+     * @return unmodifiable list of the declared skysong-item denominations
+     */
+    public List<SkysongDenomination> getSkysongDenominations() {
+        return Collections.unmodifiableList(skysongDenominations);
     }
 
     /**
