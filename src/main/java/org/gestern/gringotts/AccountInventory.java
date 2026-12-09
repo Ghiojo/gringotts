@@ -1,6 +1,6 @@
 package org.gestern.gringotts;
 
-import org.bukkit.Bukkit;
+import org.bukkit.Tag;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.gestern.gringotts.currency.Denomination;
@@ -8,7 +8,6 @@ import org.gestern.gringotts.currency.GringottsCurrency;
 
 import java.util.List;
 import java.util.ListIterator;
-import java.util.Map;
 
 /**
  * Account inventories define operations that can be used on all inventories belonging to an account.
@@ -85,6 +84,9 @@ public class AccountInventory {
 
     /**
      * Remove items from this inventory corresponding to given value.
+     * Denominations are taken first. If they are not enough, items valued by the currency's
+     * item valuation are taken, only as many as needed. The value removed may exceed the
+     * requested value by less than one item's value; the caller pays that back as change.
      *
      * @param value amount to remove
      * @return value actually removed
@@ -97,6 +99,21 @@ public class AccountInventory {
         }
 
         GringottsCurrency cur = Configuration.CONF.getCurrency();
+        long remaining = removeDenominations(cur, value);
+
+        if (remaining > 0) {
+            remaining = removeValuedItems(cur, remaining);
+        }
+
+        return value - remaining;
+    }
+
+    /**
+     * Remove denomination items, from smallest to largest, until the value is covered or none are left.
+     *
+     * @return the value still to remove, negative when more was taken than needed
+     */
+    private long removeDenominations(GringottsCurrency cur, long value) {
         long remaining = value;
 
         // try denominations from smallest to largest
@@ -119,14 +136,10 @@ public class AccountInventory {
                     returned += leftover.getAmount();
                 }
 
+                // reduce remaining amount by whatever was removed
                 long removed = (long) remainderStackSize - returned;
                 denItemCount -= removed;
-                // subtract the *value* removed (do NOT clamp here)
                 remaining -= removed * denomination.getValue();
-
-                Bukkit.getLogger().info("[Gringotts-debug] denom remove: denomValue=" + denomination.getValue()
-                        + " attempted=" + remainderStackSize + " removed=" + removed
-                        + " newRemaining=" + remaining);
 
                 // stuff was returned, no more items of this type to take
                 if (returned > 0) {
@@ -135,75 +148,45 @@ public class AccountInventory {
             }
         }
 
-        // New Tag logic: remove tagged currency items across slots
-        for (int i = 0; i < inventory.getSize() && remaining > 0; i++) {
-            ItemStack slot = inventory.getItem(i);
-            if (slot == null) continue;
+        return remaining;
+    }
 
-            long beforeStackValue = cur.getValue(slot); // total value of this stack before removal
-            int beforeAmount = slot.getAmount();
-            if (beforeStackValue <= 0 || beforeAmount <= 0) continue;
+    /**
+     * Remove items that are not denominations but have a value, slot by slot, taking from each
+     * stack only as many items as needed. Shulker boxes are left alone; their contents are
+     * handled by the account.
+     *
+     * @return the value still to remove, negative when more was taken than needed
+     */
+    private long removeValuedItems(GringottsCurrency cur, long value) {
+        long remaining = value;
 
-            // Decide how many items to try removing from this slot.
-            // We try the minimum between what's needed (in items) and what's available.
-            // Compute per-item needed as ceil(remaining / perItemValue) is unsafe here,
-            // so we just try to remove up to the whole stack if needed; the delta will tell us what actually left.
-            int tryRemove = beforeAmount; // try to remove the whole stack if needed
-            // optionally limit tryRemove if you want less aggressive behavior:
-            // long approxPerItem = Math.max(1, beforeStackValue / beforeAmount);
-            // long itemsNeeded = (long) Math.ceil((double) Math.abs(remaining) / approxPerItem);
-            // tryRemove = (int) Math.min(beforeAmount, itemsNeeded);
-
-            ItemStack toRemove = slot.clone();
-            toRemove.setAmount(tryRemove);
-
-            // Perform removal - inventory.removeItem returns leftovers that couldn't be removed
-            Map<Integer, ItemStack> leftovers = inventory.removeItem(toRemove);
-
-            // Re-fetch the same slot (index may now hold a different item or be empty)
-            ItemStack afterSlot = inventory.getItem(i);
-            long afterStackValue = (afterSlot == null) ? 0L : cur.getValue(afterSlot);
-
-            // The actual value removed is the difference between before and after stack totals
-            long removedValue = beforeStackValue - afterStackValue;
-
-            // Defensive: if removedValue == 0 but leftovers indicate something, compute by item counts
-            if (removedValue == 0 && leftovers != null && !leftovers.isEmpty()) {
-                // compute how many items were actually removed (tryRemove - sum(leftovers amounts))
-                int leftoverCount = 0;
-                for (ItemStack l : leftovers.values()) {
-                    if (l != null) leftoverCount += l.getAmount();
-                }
-                int actuallyRemovedCount = tryRemove - leftoverCount;
-                if (actuallyRemovedCount > 0 && beforeAmount > 0) {
-                    long perItem = beforeStackValue / beforeAmount;
-                    removedValue = (long) actuallyRemovedCount * perItem;
-                }
+        for (int slot = 0; slot < inventory.getSize() && remaining > 0; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == null || stack.getAmount() <= 0 || Tag.SHULKER_BOXES.isTagged(stack.getType())) {
+                continue;
             }
 
-            if (removedValue > 0) {
-                remaining -= removedValue;
-                Bukkit.getLogger().info("[Gringotts-debug] tag remove: beforeStackValue=" + beforeStackValue
-                        + " afterStackValue=" + afterStackValue
-                        + " removedValue=" + removedValue
-                        + " newRemaining=" + remaining + " slotIndex=" + i);
+            long itemValue = cur.getItemValue(stack);
+            if (itemValue <= 0) {
+                continue;
+            }
+
+            long needed = (remaining + itemValue - 1) / itemValue; // ceil(remaining / itemValue)
+            int taken = (int) Math.min(stack.getAmount(), needed);
+
+            int left = stack.getAmount() - taken;
+            if (left > 0) {
+                ItemStack rest = stack.clone();
+                rest.setAmount(left);
+                inventory.setItem(slot, rest);
             } else {
-                // nothing removed from this slot
-                Bukkit.getLogger().info("[Gringotts-debug] tag remove: nothing removed at slotIndex=" + i
-                        + " beforeValue=" + beforeStackValue + " tryRemove=" + tryRemove);
+                inventory.setItem(slot, null);
             }
 
-            // If slot is empty after removal, clear it to keep inventory consistent
-            afterSlot = inventory.getItem(i);
-            if (afterSlot == null || afterSlot.getAmount() <= 0) {
-                inventory.clear(i);
-            }
+            remaining -= taken * itemValue;
         }
 
-        long removedValue = value - remaining;
-        Bukkit.getLogger().info("[Gringotts-debug] remove finished: requested=" + value
-                + " removedValue=" + removedValue + " remaining=" + remaining);
-
-        return removedValue; // value - remaining
+        return remaining;
     }
 }
