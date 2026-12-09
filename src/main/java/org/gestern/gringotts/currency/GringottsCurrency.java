@@ -132,6 +132,20 @@ public class GringottsCurrency {
     }
 
     /**
+     * Value of a single item that is not a denomination, in cents, as the item valuation gives it.
+     *
+     * @param item an item; its amount is ignored
+     * @return the value of one such item, 0 when it has none or is a denomination
+     */
+    public long getItemValue(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR || getDenominationOf(item) != null) {
+            return 0;
+        }
+
+        return itemValuation.valueOf(item);
+    }
+
+    /**
      * Set how items that are not denominations are valued.
      *
      * @param itemValuation the valuation, or null for none
