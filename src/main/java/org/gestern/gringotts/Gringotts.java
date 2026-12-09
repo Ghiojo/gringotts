@@ -40,6 +40,8 @@ import org.gestern.gringotts.event.PlayerVaultListener;
 import org.gestern.gringotts.event.VaultCreator;
 import org.gestern.gringotts.pendingoperation.PendingOperationListener;
 import org.gestern.gringotts.pendingoperation.PendingOperationManager;
+import org.gestern.gringotts.skysong.SkysongIntegration;
+import org.skysongdev.skysongitems.api.SkysongItemsApi;
 
 import java.io.File;
 import java.io.InputStream;
@@ -66,6 +68,7 @@ public class Gringotts extends JavaPlugin {
     private Accounting accounting;
     private DAO dao;
     private Eco eco;
+    private SkysongIntegration skysong;
 
     /**
      * Instantiates a new Gringotts.
@@ -341,6 +344,14 @@ public class Gringotts extends JavaPlugin {
         manager.registerEvents(new VaultCreator(), this);
         manager.registerEvents(new PendingOperationListener(), this);
 
+        skysong = new SkysongIntegration(
+                getLogger(),
+                SkysongItemsApi::get,
+                Configuration.CONF::getCurrency,
+                () -> Configuration.CONF.skysongValueTag
+        );
+        manager.registerEvents(skysong, this);
+
         // listeners for other account types are loaded with dependencies
     }
 
@@ -378,6 +389,11 @@ public class Gringotts extends JavaPlugin {
         super.reloadConfig();
         Configuration.CONF.readConfig(getConfig());
         Language.LANG.readLanguage(getMessages());
+
+        // the currency was rebuilt, so set its SkysongItems parts up again
+        if (skysong != null) {
+            skysong.applyToCurrent();
+        }
     }
 
     /**

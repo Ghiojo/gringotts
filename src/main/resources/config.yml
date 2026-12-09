@@ -72,4 +72,9 @@ balance:
   show-inventory: true
   show-enderchest: true
 
-value_tag: 'skysongitems:au_value'
+# SkysongItems integration
+skysong:
+  # SkysongItems tag holding an item's value in currency units (a float or int tag).
+  # Items that are not denominations but carry this tag count towards balances and can be spent.
+  # This is the tag id as /si tag set takes it, without a namespace.
+  value-tag: au_value

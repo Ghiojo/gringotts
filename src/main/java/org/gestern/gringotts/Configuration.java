@@ -2,7 +2,6 @@ package org.gestern.gringotts;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -92,9 +91,14 @@ public enum Configuration {
     private GringottsCurrency currency;
 
     /**
-     * NBT tag name for items
+     * Id of the SkysongItems tag that holds an item's value in currency units.
      */
-    public NamespacedKey nbtKey;
+    public String skysongValueTag = DEFAULT_SKYSONG_VALUE_TAG;
+
+    /**
+     * Value tag used when none is configured.
+     */
+    public static final String DEFAULT_SKYSONG_VALUE_TAG = "au_value";
 
     /**
      * Attempt to identify an item by name. Prefers to use built-in Minecraft names,
@@ -188,8 +192,21 @@ public enum Configuration {
         CONF.language = savedConfig.getString("language", "custom");
 
         CONF.vaultPattern        = savedConfig.getString("vault_pattern", "[^\\[]*\\[(\\w*) ?vault\\]");
-        String[] nbtKeyParts = savedConfig.getString("value_tag", "gringotts:value").split(":");
-        CONF.nbtKey = new NamespacedKey(nbtKeyParts[0], nbtKeyParts[1]);
+        CONF.skysongValueTag = parseSkysongValueTag(savedConfig.getString("skysong.value-tag"));
+    }
+
+    /**
+     * The configured SkysongItems value tag id, lowercased, or the default when none is set.
+     *
+     * @param configured the configured value, may be null
+     * @return the tag id to use
+     */
+    static String parseSkysongValueTag(String configured) {
+        if (configured == null || configured.isBlank()) {
+            return DEFAULT_SKYSONG_VALUE_TAG;
+        }
+
+        return configured.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
